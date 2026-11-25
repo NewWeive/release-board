@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: sets-up-board-from-plain-words
+expected_outcome: |
+  A board page is created in the project with the setup script, published with the db and comments capabilities, and seeded with exactly four rows: checkout in wip, coupon in merge, gift cards in queued with a blockedBy that names the coupon field, and the refund wording in input. No invented rows. The URL is written to .claude/release-board/board.md and the user gets the link with a short how-it-works.

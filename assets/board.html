@@ -1,0 +1,621 @@
+<title>{{BOARD_TITLE}}</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: shadcn/ui look (zinc theme, Card, Badge, Button, Separator) in plain CSS. One 720px column; each group is a Card whose rows are split by separators.
+   Spacing: a single 4px scale, --s1..--s7, used for every gap and padding. Unread lines are amber.
+   No external requests: system fonts only, no CDN. */
+:root {
+  --background: hsl(0 0% 100%);
+  --foreground: hsl(240 10% 3.9%);
+  --card: hsl(0 0% 100%);
+  --muted: hsl(240 4.8% 95.9%);
+  --muted-foreground: hsl(240 3.8% 46.1%);
+  --border: hsl(240 5.9% 90%);
+  --primary: hsl(240 5.9% 10%);
+  --primary-foreground: hsl(0 0% 98%);
+  --ring: hsl(240 5.9% 10%);
+  --page: hsl(240 4.8% 97.5%);
+  --amber: hsl(36 92% 42%);
+  --amber-soft: hsl(40 90% 96%);
+  /* The "Added" / "Updated" tag: white text on a deeper amber than --amber, so the white stays readable (4.6:1). Same in both themes. */
+  --amber-strong: hsl(32 92% 36%);
+  --amber-foreground: hsl(0 0% 100%);
+  --tone-input: hsl(0 72% 45%);
+  --tone-wip: hsl(221 70% 48%);
+  --tone-done: hsl(142 60% 32%);
+  /* Where every title's text starts, from the section's left edge: heading text and the ticket tag inside a card. */
+  --title-x: 28px;
+  --radius: 0.75rem;
+  --radius-sm: 0.5rem;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: hsl(240 10% 3.9%); --foreground: hsl(0 0% 98%); --card: hsl(240 6% 7%);
+    --muted: hsl(240 3.7% 15.9%); --muted-foreground: hsl(240 5% 64.9%); --border: hsl(240 3.7% 17%);
+    --primary: hsl(0 0% 98%); --primary-foreground: hsl(240 5.9% 10%); --ring: hsl(240 4.9% 83.9%);
+    --page: hsl(240 10% 3.9%);
+    --amber: hsl(38 95% 58%); --amber-soft: hsl(36 45% 11%);
+    --tone-input: hsl(0 80% 66%); --tone-wip: hsl(217 85% 70%); --tone-done: hsl(142 55% 58%);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --background: hsl(240 10% 3.9%); --foreground: hsl(0 0% 98%); --card: hsl(240 6% 7%);
+  --muted: hsl(240 3.7% 15.9%); --muted-foreground: hsl(240 5% 64.9%); --border: hsl(240 3.7% 17%);
+  --primary: hsl(0 0% 98%); --primary-foreground: hsl(240 5.9% 10%); --ring: hsl(240 4.9% 83.9%);
+  --page: hsl(240 10% 3.9%);
+  --amber: hsl(38 95% 58%); --amber-soft: hsl(36 45% 11%);
+  --tone-input: hsl(0 80% 66%); --tone-wip: hsl(217 85% 70%); --tone-done: hsl(142 55% 58%);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--page); color: var(--foreground);
+  font-family: var(--font-sans); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+  padding-left: max(var(--s4), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--s4), env(safe-area-inset-right, 0px));
+  padding-block: var(--s6) var(--s7);
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--page); }
+.wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--s5); }
+
+/* Header */
+header { display: flex; flex-direction: column; gap: var(--s2); }
+h1 { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+.sub { color: var(--muted-foreground); margin: 0; max-width: 60ch; }
+
+/* Toolbar */
+.bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2);
+  padding-block: var(--s3); background: var(--page);
+  border-bottom: 1px solid var(--border);
+}
+.count { display: inline-flex; align-items: center; gap: var(--s2); font-weight: 500; }
+.count .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--amber); box-shadow: 0 0 0 3px var(--amber-soft); }
+.count.none .dot { background: var(--border); box-shadow: none; }
+.spacer { flex: 1; }
+
+/* Button (shadcn: outline + secondary-pressed, h-8 px-3 text-sm) */
+button.ctl {
+  height: 32px; padding: 0 var(--s3); border-radius: var(--radius-sm);
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--foreground); cursor: pointer;
+  background: var(--card); border: 1px solid var(--border);
+  box-shadow: 0 1px 2px hsl(240 6% 10% / 0.05);
+  transition: background-color .15s ease, color .15s ease;
+}
+button.ctl:hover:not(:disabled) { background: var(--muted); }
+button.ctl[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+button.ctl:disabled { opacity: .5; cursor: default; }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* Board: one Card per group */
+#board { display: flex; flex-direction: column; gap: var(--s6); }
+section { display: flex; flex-direction: column; gap: var(--s3); }
+.ghead { display: flex; align-items: center; gap: var(--s2); padding-inline: var(--s1); }
+/* Group titles outrank the Done section's day titles: 16/600 against 13/500. */
+h2 { font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; margin: 0; color: var(--foreground); }
+/* The dot sits centred in a 16px column, the same column as a day's chevron, so both titles start at one x. */
+.ghead::before { content: ""; flex: none; width: 6px; height: 6px; margin-inline: 5px; border-radius: 999px; background: var(--muted-foreground); }
+.g-input .ghead::before { background: var(--tone-input); }
+.g-wip .ghead::before, .g-design .ghead::before, .g-merge .ghead::before { background: var(--tone-wip); }
+.g-done .ghead::before { background: var(--tone-done); }
+/* Badge (shadcn secondary) */
+.ghead .n, .dhead .n {
+  font-family: var(--font-mono); font-size: 11px; line-height: 16px; font-weight: 500;
+  padding: 0 var(--s2); border-radius: 999px; background: var(--muted); color: var(--muted-foreground);
+}
+.list {
+  display: flex; flex-direction: column;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: 0 1px 2px hsl(240 6% 10% / 0.04); overflow: hidden;
+}
+
+/* Done, by day: one collapsible sub-title per day, today open, past days closed. */
+.days { display: flex; flex-direction: column; gap: var(--s2); }
+details.day { display: flex; flex-direction: column; }
+details.day[open] { gap: var(--s2); }
+details.day[open] > .list { margin-top: var(--s2); }
+.dhead {
+  list-style: none; cursor: pointer; user-select: none;
+  display: flex; align-items: center; gap: var(--s2);
+  padding: var(--s2) var(--s1); border-radius: var(--radius-sm);
+}
+.dhead::-webkit-details-marker { display: none; }
+.dhead:hover { background: hsl(240 5% 50% / 0.06); }
+.dhead .chev {
+  width: 16px; height: 16px; flex: none; color: var(--muted-foreground);
+  transition: transform .15s ease;
+}
+details.day[open] > .dhead .chev { transform: rotate(90deg); }
+.dhead .dl { font-size: 13px; font-weight: 500; }
+.dhead .dd { font-size: 13px; color: var(--muted-foreground); }
+.dhead .ud { width: 6px; height: 6px; border-radius: 999px; background: var(--amber); box-shadow: 0 0 0 3px var(--amber-soft); }
+
+/* Row */
+.item { display: flex; flex-direction: column; transition: background-color .2s ease; }
+.item + .item { border-top: 1px solid var(--border); }
+.item.unread { background: var(--amber-soft); }
+.row {
+  width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: transparent; border: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s3); row-gap: var(--s1); align-items: start;
+  /* The card's 1px border plus this padding puts the ticket tag on --title-x, under the heading text. */
+  padding: var(--s3) var(--s4) var(--s3) calc(var(--title-x) - 1px);
+}
+.row:hover { background: hsl(240 5% 50% / 0.04); }
+.row .main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.row .t { font-weight: 500; line-height: 20px; }
+.row .tk {
+  display: inline-block; font-family: var(--font-mono); font-size: 11px; line-height: 18px; font-weight: 500;
+  padding: 0 6px; margin-right: var(--s2); vertical-align: 1px;
+  border: 1px solid var(--border); border-radius: 6px; color: var(--muted-foreground); background: var(--card);
+}
+.row .d { color: var(--muted-foreground); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+.row .meta {
+  display: flex; flex-direction: column; align-items: flex-end; gap: var(--s1);
+  font-family: var(--font-mono); font-size: 11px; line-height: 20px; color: var(--muted-foreground); white-space: nowrap;
+}
+/* Badge (shadcn default, amber) */
+.row .tag {
+  font-family: var(--font-sans); font-size: 11px; line-height: 18px; font-weight: 600;
+  padding: 0 var(--s2); border-radius: 999px; background: var(--amber-strong); color: var(--amber-foreground);
+}
+.item:not(.unread) .tag { display: none; }
+/* Slot status on a line: Testing / In merge test / Waiting for a slot */
+.row .st {
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin-top: 2px;
+  font-size: 11px; line-height: 18px; font-weight: 500; padding: 0 var(--s2); border-radius: 999px;
+  color: var(--tone-wip); background: color-mix(in srgb, var(--tone-wip) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tone-wip) 30%, transparent);
+}
+.row .st::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+.row .st.testing::before { animation: st-pulse 1.6s ease-in-out infinite; }
+.row .st.waiting { color: var(--muted-foreground); background: var(--muted); border-color: var(--border); }
+@keyframes st-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* Start action */
+.act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); padding: 0 var(--s4) var(--s3) calc(var(--title-x) - 1px); }
+button.start {
+  height: 32px; padding: 0 var(--s4); border-radius: var(--radius-sm);
+  font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  color: var(--primary-foreground); background: var(--primary); border: 1px solid var(--primary);
+  transition: opacity .15s ease;
+}
+button.start:hover:not(:disabled) { opacity: .9; }
+button.start:disabled { cursor: default; color: var(--muted-foreground); background: var(--muted); border-color: var(--border); }
+.act-note { font-size: 12px; color: var(--muted-foreground); }
+.act-note.err { color: var(--tone-input); }
+
+/* Test slots panel (optional, from meta/slots) */
+.slots .ghead::before { background: var(--tone-wip); }
+.slots .spacer { flex: 1; }
+.slots-when { font-family: var(--font-mono); font-size: 11px; color: var(--muted-foreground); }
+/* A slot's status dot hangs left of the text, so the text also starts on --title-x. */
+.slot { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; column-gap: var(--s2); align-items: center; padding: var(--s3) var(--s4) var(--s3) calc(var(--title-x) - 1px - 8px - var(--s2)); }
+.slot + .slot { border-top: 1px solid var(--border); }
+.slot .pip { width: 8px; height: 8px; border-radius: 999px; background: var(--tone-wip); box-shadow: 0 0 0 3px hsl(221 70% 48% / 0.15); }
+.slot.free .pip { background: var(--border); box-shadow: none; }
+.slot .who { font-weight: 500; min-width: 0; }
+.slot .dev { color: var(--muted-foreground); font-size: 13px; }
+.slot .since { font-family: var(--font-mono); font-size: 11px; color: var(--muted-foreground); white-space: nowrap; }
+.queue { padding: var(--s3) var(--s4) var(--s3) calc(var(--title-x) - 1px); border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: 13px; display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.queue .q { font-family: var(--font-mono); font-size: 11px; line-height: 18px; padding: 0 6px; border: 1px solid var(--border); border-radius: 6px; color: var(--foreground); background: var(--card); }
+
+.empty, .note {
+  color: var(--muted-foreground); background: var(--card); border: 1px dashed var(--border);
+  border-radius: var(--radius); padding: var(--s5); text-align: center;
+}
+.hidden-all { color: var(--muted-foreground); text-align: center; padding: var(--s5); }
+
+@media (max-width: 520px) {
+  body { padding-block: var(--s5) var(--s6); }
+  .row { grid-template-columns: minmax(0, 1fr); }
+  .row .meta { grid-column: 1; flex-direction: row; align-items: center; gap: var(--s2); }
+}
+@media (prefers-reduced-motion: reduce) { .item, button.ctl, button.start, .dhead .chev { transition: none; } .row .st.testing::before { animation: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>{{BOARD_TITLE}}</h1>
+    <p class="sub" id="sub">What's done, what's in progress and what needs you, kept current by Claude. Tap a highlighted line to mark it read.</p>
+  </header>
+
+  <div class="bar" role="toolbar" aria-label="Board controls">
+    <span class="count none" id="count"><span class="dot" aria-hidden="true"></span><span id="countText">Loading…</span></span>
+    <span class="spacer"></span>
+    <button class="ctl" id="unreadOnly" type="button" aria-pressed="false">Unread only</button>
+    <button class="ctl" id="markAll" type="button" disabled>Mark all read</button>
+  </div>
+
+  <section class="slots" id="slots" hidden aria-label="Test slots">
+    <div class="ghead"><h2 id="slotsTitle">Test slots</h2><span class="n" id="slotsCount"></span><span class="spacer"></span><span class="slots-when" id="slotsWhen"></span></div>
+    <div class="list" id="slotsList"></div>
+  </section>
+
+  <div id="board">
+    <div class="note" id="loading">Loading the board…</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const GROUPS = [
+    { key: "input",  label: "Needs your input" },
+    { key: "wip",    label: "In progress" },
+    { key: "design", label: "Designs" },
+    { key: "merge",  label: "Done, waiting to merge" },
+    { key: "queued", label: "Queued" },
+    { key: "done",   label: "Done" },
+  ];
+  const board = document.getElementById("board");
+  const countEl = document.getElementById("count");
+  const countText = document.getElementById("countText");
+  const markAllBtn = document.getElementById("markAll");
+  const unreadBtn = document.getElementById("unreadOnly");
+
+  let items = [];
+  let db = null;
+  // Ticket id -> where it stands on the test slots, from meta/slots.
+  let slotState = new Map();
+  function slotLabel(st) {
+    if (!st) return null;
+    if (st.kind === "testing") return "Testing · slot " + st.slot;
+    if (st.kind === "covered") return "In merge test · slot " + st.slot;
+    return st.pos === 1 ? "Next for a slot" : "Waiting for a slot · #" + st.pos;
+  }
+  let canWrite = true;
+  let unreadOnly = false;
+  try { unreadOnly = localStorage.getItem("unreadOnly") === "1"; } catch (e) {}
+  unreadBtn.setAttribute("aria-pressed", String(unreadOnly));
+
+  // Done days the viewer opened or closed by hand (key: YYYY-MM-DD -> true/false).
+  // Unset: today is open, past days are closed.
+  let dayOpen = {};
+  try { dayOpen = JSON.parse(localStorage.getItem("doneDayOpen") || "{}") || {}; } catch (e) { dayOpen = {}; }
+  function saveDayOpen() { try { localStorage.setItem("doneDayOpen", JSON.stringify(dayOpen)); } catch (e) {} }
+
+  // Times are compared as times, not strings: the page stamps milliseconds, rows usually carry whole seconds.
+  const ts = (v) => { const t = Date.parse(v || ""); return isNaN(t) ? 0 : t; };
+  const isUnread = (it) => !it.readAt || (!!it.updatedAt && ts(it.readAt) < ts(it.updatedAt));
+  const GROUP_KEYS = new Set(GROUPS.map((g) => g.key));
+  const onBoard = (it) => GROUP_KEYS.has(it.group);
+
+  function ago(iso) {
+    if (!iso) return "";
+    const t = Date.parse(iso); if (isNaN(t)) return "";
+    const s = Math.max(0, (Date.now() - t) / 1000);
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.round(s / 60) + " min ago";
+    if (s < 86400) return Math.round(s / 3600) + " h ago";
+    const d = new Date(t);
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+
+  // The day a line was finished, in the viewer's time zone: doneAt if it is set, else its last update.
+  function dayKey(d) {
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function doneDate(it) {
+    const t = Date.parse(it.doneAt || it.updatedAt || "");
+    return isNaN(t) ? null : new Date(t);
+  }
+  function dayTitle(key) {
+    const [y, m, d] = key.split("-").map(Number);
+    const date = new Date(y, m - 1, d);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const diff = Math.round((today - date) / 86400000);
+    const full = date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    if (diff === 0) return { label: "Today", sub: full };
+    if (diff === 1) return { label: "Yesterday", sub: full };
+    return { label: full, sub: "" };
+  }
+
+  function rowFor(it, g) {
+    const unreadNow = isUnread(it);
+    const slot = it.ticket && g.key !== "done" ? slotState.get(it.ticket) : null;
+    const slotText = slotLabel(slot);
+    const wrapEl = document.createElement("div");
+    wrapEl.className = "item" + (unreadNow ? " unread" : "");
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "row";
+    b.setAttribute("aria-label", (unreadNow ? "Unread: " : "") + (it.ticket ? it.ticket + ", " : "") + it.title + ". " + (slotText ? slotText + ". " : "") + (it.detail || "") + (unreadNow ? " Tap to mark read." : ""));
+    const main = document.createElement("span"); main.className = "main";
+    const t = document.createElement("span"); t.className = "t";
+    if (it.ticket) { const tk = document.createElement("span"); tk.className = "tk"; tk.textContent = it.ticket; t.appendChild(tk); }
+    t.appendChild(document.createTextNode(it.title || ""));
+    main.appendChild(t);
+    if (slotText) {
+      const st = document.createElement("span");
+      st.className = "st " + (slot.kind === "waiting" ? "waiting" : "testing");
+      st.textContent = slotText; st.setAttribute("aria-hidden", "true");
+      main.appendChild(st);
+    }
+    if (it.detail) { const d = document.createElement("span"); d.className = "d"; d.textContent = it.detail; main.appendChild(d); }
+    const meta = document.createElement("span"); meta.className = "meta";
+    // Unread: one amber tag that says what happened and when ("Updated 1 min ago"). Read: just the time.
+    const whenText = ago(it.updatedAt);
+    if (unreadNow) {
+      const tag = document.createElement("span"); tag.className = "tag";
+      tag.textContent = (it.readAt ? "Updated" : "Added") + (whenText ? " " + whenText : "");
+      meta.appendChild(tag);
+    } else {
+      const when = document.createElement("span"); when.textContent = whenText;
+      meta.appendChild(when);
+    }
+    b.append(main, meta);
+    b.addEventListener("click", () => markRead([it]));
+    wrapEl.appendChild(b);
+    // Every queued line gets its button. One that can't start yet shows "Waits for <blockedBy>".
+    if (g.key === "queued") wrapEl.appendChild(startControls(it, wrapEl));
+    return wrapEl;
+  }
+
+  const CHEV = '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
+
+  // Done, split into days: a collapsible sub-title per day with how many lines finished that day.
+  function doneDays(list, g) {
+    const byDay = new Map();
+    for (const it of list) {
+      const d = doneDate(it);
+      const key = d ? dayKey(d) : "undated";
+      if (!byDay.has(key)) byDay.set(key, []);
+      byDay.get(key).push(it);
+    }
+    const todayKey = dayKey(new Date());
+    const keys = [...byDay.keys()].sort((a, b) => (a === "undated") - (b === "undated") || b.localeCompare(a));
+    const wrap = document.createElement("div"); wrap.className = "days";
+    for (const key of keys) {
+      const dayItems = byDay.get(key);
+      const det = document.createElement("details"); det.className = "day";
+      det.open = key in dayOpen ? !!dayOpen[key] : key === todayKey;
+      const sum = document.createElement("summary"); sum.className = "dhead";
+      sum.insertAdjacentHTML("afterbegin", CHEV);
+      const title = key === "undated" ? { label: "No date", sub: "" } : dayTitle(key);
+      const dl = document.createElement("span"); dl.className = "dl"; dl.textContent = title.label;
+      sum.appendChild(dl);
+      if (title.sub) { const dd = document.createElement("span"); dd.className = "dd"; dd.textContent = title.sub; sum.appendChild(dd); }
+      const n = document.createElement("span"); n.className = "n"; n.textContent = dayItems.length;
+      n.setAttribute("aria-label", dayItems.length === 1 ? "1 task" : dayItems.length + " tasks");
+      sum.appendChild(n);
+      // A closed day still says it holds something new.
+      if (dayItems.some(isUnread)) {
+        const ud = document.createElement("span"); ud.className = "ud"; ud.setAttribute("aria-label", "has unread updates");
+        sum.appendChild(ud);
+      }
+      det.appendChild(sum);
+      const ul = document.createElement("div"); ul.className = "list";
+      for (const it of dayItems) ul.appendChild(rowFor(it, g));
+      det.appendChild(ul);
+      det.addEventListener("toggle", () => {
+        const def = key === todayKey;
+        if (det.open === def) delete dayOpen[key]; else dayOpen[key] = det.open;
+        saveDayOpen();
+      });
+      wrap.appendChild(det);
+    }
+    return wrap;
+  }
+
+  function render() {
+    const unread = items.filter((it) => onBoard(it) && isUnread(it));
+    countEl.classList.toggle("none", unread.length === 0);
+    countText.textContent = unread.length === 0 ? "All caught up" :
+      unread.length === 1 ? "1 unread update" : unread.length + " unread updates";
+    markAllBtn.disabled = unread.length === 0 || !canWrite;
+
+    board.textContent = "";
+    if (!items.length) {
+      const n = document.createElement("div"); n.className = "empty";
+      n.textContent = "Nothing on the board yet. Claude adds tickets here as work starts.";
+      board.appendChild(n); return;
+    }
+    let shown = 0;
+    for (const g of GROUPS) {
+      let list = items.filter((it) => it.group === g.key);
+      if (unreadOnly) list = list.filter(isUnread);
+      if (!list.length) continue;
+      // Newest first: the most recently updated line sits at the top of its group.
+      list.sort((a, b) => (ts(b.updatedAt) - ts(a.updatedAt)) || ((a.order ?? 999) - (b.order ?? 999)));
+      const sec = document.createElement("section"); sec.className = "g-" + g.key;
+      const head = document.createElement("div"); head.className = "ghead";
+      const h = document.createElement("h2"); h.textContent = g.label;
+      const n = document.createElement("span"); n.className = "n"; n.textContent = list.length;
+      head.append(h, n); sec.appendChild(head);
+      if (g.key === "done") {
+        sec.appendChild(doneDays(list, g));
+      } else {
+        const ul = document.createElement("div"); ul.className = "list";
+        for (const it of list) ul.appendChild(rowFor(it, g));
+        sec.appendChild(ul);
+      }
+      shown += list.length;
+      board.appendChild(sec);
+    }
+    if (!shown) {
+      const n = document.createElement("div"); n.className = "hidden-all";
+      n.textContent = unreadOnly ? "No unread updates. Turn off Unread only to see the whole board." :
+        "Nothing on the board yet. Claude adds tickets here as work starts.";
+      board.appendChild(n);
+    }
+  }
+
+  // ---- Start buttons: post "Start TICKET" to the listening Claude session through a comment ----
+  let comments = null;
+  let sendState = "checking"; // available | writers_only | no_session | off | checking
+  const rowNotes = new Map();  // id -> {text, err}
+  const sending = new Set();   // ids whose Start press is on its way (the consent prompt can hold it open)
+
+  async function refreshSendState() {
+    if (!comments) { sendState = "off"; return; }
+    try { sendState = await comments.canSendToClaude(); } catch (e) { sendState = "off"; }
+  }
+
+  function startControls(it, wrapEl) {
+    const act = document.createElement("div"); act.className = "act";
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "start";
+    const note = document.createElement("span"); note.className = "act-note";
+    const label = it.ticket || it.title;
+    const local = rowNotes.get(it.id);
+    if (it.blockedBy) {
+      btn.textContent = "Waits for " + it.blockedBy; btn.disabled = true;
+      btn.setAttribute("aria-label", label + " can't start yet. It waits for " + it.blockedBy + ".");
+    } else if (sending.has(it.id)) {
+      btn.textContent = "Sending…"; btn.disabled = true;
+    } else if (it.startRequestedAt) {
+      btn.textContent = "Requested"; btn.disabled = true;
+      note.textContent = "Sent to Claude " + ago(it.startRequestedAt) + ".";
+    } else if (sendState === "available") {
+      btn.textContent = "Start"; btn.setAttribute("aria-label", "Start " + label);
+    } else {
+      btn.textContent = "Start"; btn.disabled = true;
+      note.textContent = sendState === "checking" ? "Checking whether Claude is listening…" :
+        sendState === "no_session" ? "No Claude session is listening. Ask in chat instead." :
+        sendState === "writers_only" ? "Only editors can start tickets." : "Starting from the board isn't available here.";
+    }
+    if (local) { note.textContent = local.text; note.classList.toggle("err", !!local.err); }
+    btn.addEventListener("click", async () => {
+      if (btn.disabled || !comments || sending.has(it.id)) return;
+      sending.add(it.id);
+      btn.disabled = true; btn.textContent = "Sending…";
+      try {
+        const anchor = await comments.anchorFor(wrapEl);
+        await comments.sendToClaude({ anchor, text: "Start " + label + " (" + it.title + ") — sent from the release board." });
+        const now = new Date().toISOString();
+        // The rows may have been re-read while the press was on its way: mark the row as it is now, not the copy this handler started with.
+        (items.find((x) => x.id === it.id) || it).startRequestedAt = now;
+        rowNotes.delete(it.id);
+        if (db) { try { await db.collection("items").doc(it.id).update({ startRequestedAt: now }); } catch (e) {} }
+      } catch (e) {
+        const code = e && e.code;
+        const msg = code === "consent_required" ? "Not sent. Allow comments from this page, then tap Start again." :
+          code === "claude_unavailable" ? "Not sent: no Claude session is reachable right now." :
+          code === "rate_limited" ? "Not sent: too many at once. Try again in a minute." :
+          code === "forbidden" ? "Not sent: commenting from this page is off for you." :
+          "Not sent. Tap Start again, or ask in chat.";
+        rowNotes.set(it.id, { text: msg, err: true });
+        if (code === "claude_unavailable") await refreshSendState();
+      }
+      sending.delete(it.id);
+      render();
+    });
+    act.append(btn, note);
+    return act;
+  }
+
+  let writing = Promise.resolve();
+  function markRead(list) {
+    if (!db || !canWrite) return;
+    const targets = list.filter(isUnread);
+    if (!targets.length) return;
+    // A read is stamped with the updatedAt it acknowledges, not with this device's clock. Unread is then
+    // "updatedAt moved on since", which stays right however far the viewer's clock is off.
+    const now = new Date().toISOString();
+    const stampFor = (it) => (ts(it.updatedAt) ? it.updatedAt : now);
+    for (const it of targets) it.readAt = stampFor(it); // optimistic
+    render();
+    writing = writing.then(async () => {
+      for (const it of targets) {
+        try { await db.collection("items").doc(it.id).update({ readAt: it.readAt }); }
+        catch (e) { if (e && e.code === "invalid_argument") { canWrite = false; render(); break; } }
+      }
+    });
+  }
+
+  markAllBtn.addEventListener("click", () => markRead(items.filter(onBoard)));
+  unreadBtn.addEventListener("click", () => {
+    unreadOnly = !unreadOnly;
+    unreadBtn.setAttribute("aria-pressed", String(unreadOnly));
+    try { localStorage.setItem("unreadOnly", unreadOnly ? "1" : "0"); } catch (e) {}
+    render();
+  });
+  setInterval(async () => { await refreshSendState(); if (items.length) render(); }, 60000);
+  (async () => {
+    comments = window.claude && window.claude.use ? await window.claude.use("comments") : null;
+    await refreshSendState();
+    if (items.length) render();
+  })();
+
+  (async () => {
+    const loading = document.getElementById("loading");
+    db = window.claude && window.claude.use ? await window.claude.use("db") : null;
+    if (!db) {
+      if (loading) loading.textContent = "The board couldn't load here. Open it on claude.ai while signed in.";
+      countText.textContent = "Offline";
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (loading && loading.isConnected) loading.textContent = "Still loading. The board may be out of reach right now.";
+    }, 10000);
+    // Test slots: one optional doc (meta/slots). No doc, no panel.
+    db.doc("meta/slots").onSnapshot((d) => {
+      const wrapS = document.getElementById("slotsList");
+      const sec = document.getElementById("slots");
+      if (!d.exists) { sec.hidden = true; slotState = new Map(); if (items.length) render(); return; }
+      const v = d.data() || {};
+      const slots = Array.isArray(v.slots) ? v.slots : [];
+      const max = typeof v.max === "number" ? v.max : Math.max(slots.length, 1);
+      const label = typeof v.label === "string" && v.label ? v.label : "Test slots";
+      sec.hidden = false;
+      sec.setAttribute("aria-label", label);
+      document.getElementById("slotsTitle").textContent = label;
+      wrapS.textContent = "";
+      const used = slots.filter((s) => s && s.ticket).length;
+      document.getElementById("slotsCount").textContent = used + " of " + max + " in use";
+      document.getElementById("slotsWhen").textContent = v.updatedAt ? "updated " + ago(v.updatedAt) : "";
+      for (let i = 0; i < max; i++) {
+        const s = slots[i] || {};
+        const row = document.createElement("div"); row.className = "slot" + (s.ticket ? "" : " free");
+        const pip = document.createElement("span"); pip.className = "pip"; pip.setAttribute("aria-hidden", "true");
+        const who = document.createElement("span"); who.className = "who";
+        who.textContent = s.ticket ? s.ticket + (s.task ? " · " + s.task : "") : "Free";
+        if (s.device) { const dev = document.createElement("span"); dev.className = "dev"; dev.textContent = "  " + s.device; who.appendChild(dev); }
+        const since = document.createElement("span"); since.className = "since"; since.textContent = s.since ? "since " + ago(s.since) : "";
+        row.append(pip, who, since); wrapS.appendChild(row);
+      }
+      // A queue entry is a ticket id; an object with a ticket field is read the same way.
+      const idOf = (q) => (q && typeof q === "object" ? String(q.ticket || "") : String(q == null ? "" : q)).trim();
+      const queue = (Array.isArray(v.queue) ? v.queue : []).map(idOf).filter(Boolean);
+      // Mark the lines: a slot holder is Testing; tickets a holder lists in covers are In merge test;
+      // queue entries are Waiting, by position.
+      const next = new Map();
+      slots.forEach((s, i) => {
+        if (!s || !s.ticket) return;
+        next.set(String(s.ticket), { kind: "testing", slot: i + 1 });
+        for (const id of Array.isArray(s.covers) ? s.covers : []) next.set(String(id), { kind: "covered", slot: i + 1 });
+      });
+      queue.forEach((id, i) => { if (!next.has(id)) next.set(id, { kind: "waiting", pos: i + 1 }); });
+      slotState = next;
+      if (items.length) render();
+      if (queue.length) {
+        const q = document.createElement("div"); q.className = "queue";
+        q.appendChild(document.createTextNode("Next:"));
+        queue.forEach((t, i) => {
+          const c = document.createElement("span"); c.className = "q"; c.textContent = t; q.appendChild(c);
+          if (i < queue.length - 1) q.appendChild(document.createTextNode("→"));
+        });
+        wrapS.appendChild(q);
+      }
+    }, () => {});
+
+    db.collection("items").onSnapshot((snap) => {
+      if (!snap.metadata.fromCache) clearTimeout(timer);
+      const pendingRead = new Map(items.filter((i) => i.readAt).map((i) => [i.id, i.readAt]));
+      items = snap.docs.map((d) => {
+        const v = Object.assign({ id: d.id }, d.data());
+        const local = pendingRead.get(d.id);
+        if (local && (!v.readAt || ts(v.readAt) < ts(local))) v.readAt = local;
+        return v;
+      });
+      render();
+    }, (e) => {
+      clearTimeout(timer);
+      if (loading && loading.isConnected) loading.textContent = "The board can't be read right now.";
+    });
+  })();
+})();
+</script>
