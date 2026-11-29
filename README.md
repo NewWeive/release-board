@@ -92,7 +92,13 @@ Claude updates the board whenever something starts, finishes, gets blocked or ne
 
 ### Step 8: Use the Start buttons
 
-Each queued row has a **Start** button that sends the request to Claude. It works while the Claude session that made the board is open. In a later session, paste the board's link into the chat first, so that session can listen.
+Each queued row has a **Start** button. Pressing it sends the request to the Claude session that made the board, and that session hands the ticket to a new session of its own. Several tickets can then run at once, and the board keeps listening for the next press.
+
+- **In the Claude desktop app,** a "New session" card appears in the board's chat. Click it once and the ticket starts.
+- **In chat,** saying "start CART-3" works too, and starts the session straight away.
+- **Where Claude can't open new sessions,** it does the work in the board's own session and says so on the row.
+
+Start only works while the session that made the board is open. In a later session, paste the board's link into the chat first, so that session can listen. If you'd rather keep every ticket in one session, tell Claude and it will note that for the board.
 
 ### Step 9: Make it yours
 
